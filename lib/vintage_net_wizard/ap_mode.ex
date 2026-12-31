@@ -3,6 +3,8 @@ defmodule VintageNetWizard.APMode do
   This module contains utilities for configuration VintageNet in AP Mode
   """
 
+  alias VintageNetWizard.SavedIPv4
+
   require Logger
 
   @default_hostname "vintage_net_wizard"
@@ -47,35 +49,10 @@ defmodule VintageNetWizard.APMode do
   """
   @spec exit_ap_mode(VintageNet.ifname(), [map()]) :: :ok | {:error, any()}
   def exit_ap_mode(ifname, networks) do
-    configuration = VintageNet.get_configuration(ifname)
-
-    result = File.read("/root/config_wifi.txt")
-
-    ipv4 = case result do
-      {:ok, binary} -> if binary != "" do
-        {:ok, decoded_map} = Jason.decode(binary)
-        case decoded_map["method"] do
-          "dhcp" ->
-            %{method: :dhcp}
-          "static" -> %{
-            method: String.to_existing_atom(decoded_map["method"]),
-            address: decoded_map["address"],
-            prefix_length: 24,
-            netmask: decoded_map["netmask"],
-            gateway: decoded_map["gateway"],
-            name_servers: decoded_map["name_servers"]
-        }
-      end
-      else
-        %{method: :dhcp}
-      end
-      {:error, _posix} ->
-        %{method: :dhcp}
-    end
-
     no_ap_mode =
-      configuration
-      |> Map.put(:ipv4, ipv4)
+      ifname
+      |> VintageNet.get_configuration()
+      |> Map.put(:ipv4, SavedIPv4.read())
       |> Map.put(:vintage_net_wifi, %{networks: networks})
       |> Map.delete(:dhcpd)
       |> Map.delete(:dnsd)

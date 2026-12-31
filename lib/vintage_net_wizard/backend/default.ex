@@ -7,7 +7,7 @@ defmodule VintageNetWizard.Backend.Default do
   """
   @behaviour VintageNetWizard.Backend
 
-  alias VintageNetWizard.{APMode, WiFiConfiguration}
+  alias VintageNetWizard.{APMode, SavedIPv4, WiFiConfiguration}
 
   require Logger
 
@@ -184,45 +184,7 @@ defmodule VintageNetWizard.Backend.Default do
 
 
   defp apply_configurations(wifi_configurations, state) do
-
-    result = File.read("/root/config_wifi.txt")
-
-    case result do
-      {:ok, binary} -> if binary != "" do
-        {:ok, decoded_map} = Jason.decode(binary)
-        case decoded_map["method"] do
-          "dhcp" ->
-
-            Logger.info("API_V2_CONFIGURATION_WIFI_STATIC_REQUEST is DHCP")
-
-            configure_wifi_with_retry(state.ifname, wifi_configurations, %{method: :dhcp})
-          "static" -> map_with_atom = %{
-            method: String.to_existing_atom(decoded_map["method"]),
-            address: decoded_map["address"],
-            prefix_length: 24,
-            netmask: decoded_map["netmask"],
-            gateway: decoded_map["gateway"],
-            name_servers: decoded_map["name_servers"]
-        }
-
-        Logger.info("API_V2_CONFIGURATION_WIFI_STATIC_REQUEST is #{inspect(map_with_atom)} #{inspect(wifi_configurations)}")
-
-        configure_wifi_with_retry(state.ifname, wifi_configurations, map_with_atom)
-        end
-
-      else
-
-        Logger.info("API_V2_CONFIGURATION_WIFI_STATIC_REQUEST is DHCP2")
-
-        configure_wifi_with_retry(state.ifname, wifi_configurations, %{method: :dhcp})
-      end
-      {:error, _posix} ->
-
-        Logger.info("API_V2_CONFIGURATION_WIFI_STATIC_REQUEST is DHCP3")
-
-        configure_wifi_with_retry(state.ifname, wifi_configurations, %{method: :dhcp})
-    end
-
+    configure_wifi_with_retry(state.ifname, wifi_configurations, SavedIPv4.read())
   end
 
   # Add WiFi configuration with retry for problematic hardware like Realtek
